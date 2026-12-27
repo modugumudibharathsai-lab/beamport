@@ -1,7 +1,13 @@
 (function () {
   const portInput = document.querySelector('#port');
   const nameInput = document.querySelector('#name');
+  const tokenInput = document.querySelector('#token');
   const relayInput = document.querySelector('#relay');
+  const expiresInput = document.querySelector('#expires');
+  const badgeInput = document.querySelector('#badge');
+  const readonlyInput = document.querySelector('#readonly');
+  const followInput = document.querySelector('#follow');
+  const mobileFrameInput = document.querySelector('#mobile-frame');
   const repoInput = document.querySelector('#repo');
   const hint = document.querySelector('#form-hint');
   const npxOut = document.querySelector('#cmd-npx');
@@ -28,6 +34,11 @@
   portInput.value = store.get('beamport.port', '3000');
   nameInput.value = store.get('beamport.name', '');
   relayInput.value = store.get('beamport.relay', 'http://localhost:4000');
+  expiresInput.value = store.get('beamport.expires', '');
+  badgeInput.value = store.get('beamport.badge', '');
+  readonlyInput.checked = store.get('beamport.readonly', '0') === '1';
+  followInput.checked = store.get('beamport.follow', '0') === '1';
+  mobileFrameInput.checked = store.get('beamport.mobileFrame', '0') === '1';
   repoInput.value = store.get('beamport.repo', '');
 
   function normalizeRelay(value) {
@@ -56,25 +67,46 @@
   function render() {
     const port = portInput.value.trim();
     const name = nameInput.value.trim().toLowerCase();
+    const token = tokenInput.value.trim();
+    const expires = expiresInput.value;
+    const badge = badgeInput.value.trim();
+    const readOnly = readonlyInput.checked;
+    const follow = followInput.checked;
+    const mobileFrame = mobileFrameInput.checked;
     const relay = normalizeRelay(relayInput.value);
-    const portOk = /^[1-9]\d{0,4}$/.test(port) && Number(port) <= 65535;
+    const portOk = port === '' || (/^[1-9]\d{0,4}$/.test(port) && Number(port) <= 65535);
     const nameOk = name === '' || ID_RE.test(name);
+    const tokenOk = token.length <= 128;
+    const badgeOk = badge.length <= 80;
     const hints = [];
-    if (!portOk) hints.push('Local port must be an integer from 1 to 65535.');
+    if (!portOk) hints.push('Local port must be blank (auto-detect) or an integer from 1 to 65535.');
     if (!nameOk) hints.push('Tunnel name must be 3-40 letters, numbers, or hyphens.');
+    if (!tokenOk) hints.push('Passcode must be 128 characters or fewer.');
+    if (!badgeOk) hints.push('Demo badge must be 80 characters or fewer.');
     if (relay.error) hints.push(relay.error);
     hint.textContent = hints.join(' ');
 
-    const flags = [`--port ${portOk ? port : 3000}`];
+    const shellQuote = (v) => (/[\s"'$`\\]/.test(v) ? JSON.stringify(v) : v);
+    const flags = [];
+    if (portOk && port) flags.push(`--port ${port}`);
     if (nameOk && name) flags.push(`--subdomain ${name}`);
+    if (tokenOk && token) flags.push(`--token ${shellQuote(token)}`);
+    if (expires) flags.push(`--expires ${expires}`);
+    if (readOnly) flags.push('--read-only');
+    if (follow) flags.push('--follow');
+    if (badgeOk && badge) flags.push(`--badge ${shellQuote(badge)}`);
     if (!relay.error && relay.ws !== 'ws://localhost:4000') flags.push(`--server ${relay.ws}`);
-    const flagText = flags.join(' ');
-    npxOut.textContent = `npx beamport ${flagText}`;
-    nodeOut.textContent = `node cli/bin/beamport.js ${flagText}`;
+    const flagText = flags.length ? ` ${flags.join(' ')}` : '';
+    npxOut.textContent = `npx beamport${flagText}`;
+    nodeOut.textContent = `node cli/bin/beamport.js${flagText}`;
 
     if (!relay.error) {
       const id = nameOk && name ? name : '<id>';
-      preview.textContent = `${relay.http}/t/${id}/`;
+      const qp = [];
+      if (tokenOk && token) qp.push(`token=${encodeURIComponent(token)}`);
+      if (mobileFrame) qp.push('frame=mobile');
+      const suffix = qp.length ? `?${qp.join('&')}` : '';
+      preview.textContent = `${relay.http}/t/${id}/${suffix}`;
     } else {
       preview.textContent = 'Set a relay URL to preview the public path.';
     }
@@ -94,6 +126,11 @@
     store.set('beamport.port', portInput.value.trim());
     store.set('beamport.name', nameInput.value.trim());
     store.set('beamport.relay', relayInput.value.trim());
+    store.set('beamport.expires', expires);
+    store.set('beamport.badge', badge);
+    store.set('beamport.readonly', readOnly ? '1' : '0');
+    store.set('beamport.follow', follow ? '1' : '0');
+    store.set('beamport.mobileFrame', mobileFrame ? '1' : '0');
     store.set('beamport.repo', repo);
   }
 
@@ -156,8 +193,9 @@
   document.querySelector('#copy-node').addEventListener('click', () => copyText(nodeOut.textContent, document.querySelector('#copy-node')));
   document.querySelector('#recheck').addEventListener('click', checkHealth);
 
-  for (const input of [portInput, nameInput, relayInput, repoInput]) {
-    input.addEventListener('input', () => {
+  for (const input of [portInput, nameInput, tokenInput, relayInput, expiresInput, badgeInput, readonlyInput, followInput, mobileFrameInput, repoInput]) {
+    const evt = input.tagName === 'SELECT' || input.type === 'checkbox' ? 'change' : 'input';
+    input.addEventListener(evt, () => {
       render();
       if (input === relayInput) scheduleHealth();
     });

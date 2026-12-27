@@ -1,12 +1,28 @@
 # BeamPort
 
-Path-based localhost tunnels. Visitors open `https://<relay-host>/t/<tunnel-id>/`. There is no wildcard DNS and no paid custom domain: the relay is a normal Node web service, and this landing page is static.
+Path-based localhost tunnels built for showcasing local projects to judges and reviewers without deploying online. Visitors open `https://<relay-host>/t/<tunnel-id>/`. There is no wildcard DNS and no paid custom domain: the relay is a normal Node web service, and the landing page is static.
 
 ```
-browser  --HTTP-->  relay /t/<id>/...  --WebSocket-->  CLI  --HTTP-->  127.0.0.1:<port>
+browser  --HTTP / WS / SSE-->  relay /t/<id>/...  --WebSocket-->  CLI  --HTTP / WS-->  127.0.0.1:<port>
 ```
 
-The CLI speaks only to `127.0.0.1`. Response bodies travel as base64 so images, fonts, and other binary files stay intact. HTML responses get root-relative `href`, `src`, `action`, `srcset`, and CSS `url()` values rewritten onto `/t/<id>/`, and external stylesheets get the same `url()` and `@import` rewriting.
+The CLI speaks only to `127.0.0.1`. Response bodies travel as base64 so images, fonts, and other binary files stay intact. HTML, CSS, and JS assets get root-relative URLs rewritten onto `/t/<id>/`, and streaming responses (SSE / NDJSON) plus WebSockets are forwarded live.
+
+## Features
+
+- **Auto-detect running ports:** Run `node cli/bin/beamport.js` with no `--port` and BeamPort scans common dev ports (`3000`, `5173`, `8000`, `8080`, etc.).
+- **Passcode protection + brute-force lockout:** Pass `--token <secret>` to lock the preview. Visitors can enter the passcode via a clean `POST` gate form or open the one-click `?token=...` share link. 5 failed attempts in 5 minutes trigger a 15-minute lockout per IP.
+- **Auto-expiring links:** Pass `--expires 30m` (supports `s`, `m`, `h`, `d`, up to `24h`). Expired links show a clean "This showcase link has expired" page (`410`).
+- **Pause / Resume kill switch:** Press `p` in the terminal (or click Pause in the local inspector) to show a friendly auto-refreshing "Be right back" screen (`503`) without losing your URL.
+- **Read-only mode:** Pass `--read-only` to allow only `GET`, `HEAD`, and `OPTIONS` (blocking `POST`/`PUT`/`PATCH`/`DELETE`).
+- **Demo Mode badge:** Pass `--badge "Project · Presenter"` to show a subtle, dismissible floating pill rendered inside Shadow DOM so it never clashes with your app's CSS.
+- **Follow Presenter (live co-browsing):** Pass `--follow` (or press `f` / click **Follow** in the inspector) and open the printed **presenter** link so judges automatically mirror your page navigation and scroll position. Viewers can click **Unfollow** anytime to browse solo.
+- **Offline snapshot fallback:** If your laptop sleeps or Wi-Fi drops mid-demo, the relay serves the last cached HTML snapshot (with cached CSS inlined) inside a sandboxed frame with a *"Presenter reconnecting…"* bar that auto-reloads when you return.
+- **Device-frame preview link:** Append `?frame=mobile` or `?frame=tablet` to any tunnel URL to show desktop judges your app inside a sleek bezel with portrait/landscape rotation and a full-screen button.
+- **Terminal QR code & auto-copy:** Zero-dependency Unicode QR code printed right in the terminal for mobile judges, plus automatic clipboard copy of the share link.
+- **Local request inspector (`http://127.0.0.1:4040`):** Live SSE dashboard showing visitor count, expiry countdown, request/response headers & body previews (with `cookie`/`authorization` redacted), Pause/Resume, and a **Replay** button.
+- **Streaming (SSE) & WebSocket forwarding:** Works with AI token streaming, live chat apps, and real-time demos.
+- **HTML, CSS & JS rewriting:** Rewrites root-relative HTML attributes, `srcset`, CSS `url()`/`@import`, static JS module/asset paths, `localhost` `Location` redirects, and `Set-Cookie` `Path=/...`, plus patches `fetch`, `XHR`, `EventSource`, `WebSocket`, and `history.pushState`/`replaceState`.
 
 ## Run locally (three terminals)
 
@@ -37,7 +53,7 @@ npm install
 node bin/beamport.js --port 3000
 ```
 
-Open the printed URL, shaped like `http://localhost:4000/t/<id>/`.
+Open the printed URL (shaped like `http://localhost:4000/t/<id>/`), scan the QR code, or open the local inspector at `http://127.0.0.1:4040`.
 
 PowerShell is the same flow; use `cd server` and `node .\bin\beamport.js --port 3000`.
 
@@ -45,39 +61,64 @@ PowerShell is the same flow; use `cd server` and `node .\bin\beamport.js --port 
 
 | Flag | Meaning |
 | --- | --- |
-| `--port`, `-p` | Local port to forward. Required. |
-| `--server`, `-s` | Relay WebSocket URL. Default `ws://localhost:4000`, or `BEAMPORT_SERVER`. |
+| `--port`, `-p` | Local port to forward. Auto-detected if omitted. |
+| `--server`, `-s` | Relay URL (`http://`, `https://`, `ws://`, or `wss://`). Default `ws://localhost:4000`, or `BEAMPORT_SERVER`. |
 | `--subdomain` | Optional tunnel id, 3–40 letters, numbers, and hyphens. |
+| `--token`, `-t` | Optional passcode (up to 128 chars, or `BEAMPORT_TOKEN`) to protect the showcase. |
+| `--expires`, `-e` | Auto-close after duration (e.g. `30s`, `15m`, `2h`, `1h30m`, `1d`; max `24h`). |
+| `--read-only` | Allow only `GET`, `HEAD`, and `OPTIONS`. |
+| `--follow` | Start with Follow Presenter live co-browsing enabled. |
+| `--badge` | Optional text (up to 80 chars) for a subtle dismissible corner badge on HTML pages. |
+| `--open` | Open the share link in your default browser once connected. |
+| `--inspect-port` | Local inspector port (default `4040`, auto-increments if busy). |
+| `--no-inspect` | Disable the local inspector dashboard. |
+| `--no-qr` | Skip printing the terminal QR code. |
+| `--no-copy` | Skip auto-copying the share link to clipboard. |
 
 ```bash
-node bin/beamport.js --port 3000 --subdomain beam1 --server wss://your-relay.example
+node bin/beamport.js --port 3000 --subdomain beam1 --token judge2026 --expires 2h --read-only --badge "BeamDemo · Team 4" --server https://your-relay.example
 ```
 
-Ctrl+C closes the tunnel. If the socket drops, the CLI retries with backoff. A duplicate or invalid id stops instead of retrying, and the terminal prints the reason.
+### Keyboard shortcuts (while CLI is running)
 
-`npx beamport --port 3000` is the same CLI after the `cli` package is published to npm. This repo keeps that package private so a local `npx` will not resolve it yet.
+| Key | Action |
+| --- | --- |
+| `p` | Pause / resume preview |
+| `f` | Toggle Follow Presenter mode |
+| `c` | Copy share link to clipboard |
+| `q` | Reprint QR code |
+| `o` | Open share link in browser |
+| `i` | Print local inspector URL |
+| `Ctrl+C` | Close tunnel and exit |
+
+### Publishing the CLI to npm
+
+`cli/package.json` is ready for public npm publishing (`"files": ["bin", "lib", "README.md"]`).
+
+```bash
+cd cli
+npm login
+npm pack --dry-run
+npm publish
+```
+
+After publishing, developers can run `npx beamport` directly without cloning the repo.
 
 ## Deploy the relay to Render (free)
 
-The root [`render.yaml`](render.yaml) is a Blueprint for the `server` directory. Render injects `PORT`; the process reads it. Free web services spin down after 15 minutes without inbound HTTP or WebSocket traffic, then take about a minute to wake. While the CLI is connected it sends a heartbeat every 25 seconds, which is inbound WebSocket traffic, and the relay pings the socket on the same interval so idle proxies are less likely to drop it.
+The root [`render.yaml`](render.yaml) is a Blueprint for the `server` directory. Render injects `PORT`; the process reads it. Free web services spin down after 15 minutes without inbound HTTP or WebSocket traffic, then take about a minute to wake. While the CLI is connected it sends a heartbeat every 25 seconds, which keeps the connection alive.
 
 1. Push this repo to GitHub.
 2. In the [Render dashboard](https://dashboard.render.com/), choose **New → Blueprint** and select the repo.
 3. Click **Apply**. When the deploy is live, copy the `https://….onrender.com` URL.
 
-If the service name `beamport-relay` is already taken, rename it in `render.yaml` and apply again.
-
-Manual equivalent: **New → Web Service**, root directory `server`, runtime Node, build command `npm install`, start command `node src/index.js`, instance type **Free**, health check path `/health`.
-
 Point the CLI at the deployed host:
 
 ```bash
-node bin/beamport.js --port 3000 --server wss://beamport-relay.onrender.com
+node bin/beamport.js --port 3000 --server https://beamport-relay.onrender.com
 ```
 
-The public page is then `https://beamport-relay.onrender.com/t/<id>/`.
-
-Koyeb's free tier can run the same service from [`server/Dockerfile`](server/Dockerfile). It must use the platform `PORT`; the image does.
+Koyeb's free tier can run the same service from [`server/Dockerfile`](server/Dockerfile).
 
 ## Deploy the landing page
 
@@ -86,33 +127,43 @@ The site is [`web/`](web): `index.html`, `style.css`, and `app.js`, with Tailwin
 ### Vercel
 
 1. Import the GitHub repo.
-2. Set **Root Directory** to `web`. Framework preset **Other**. Leave the build command empty. Output is the same directory.
-3. Deploy, then put your Render URL in the page's **Relay URL** field. The badge calls `<relay>/health` and shows tunnel count and latency.
+2. Set **Root Directory** to `web`. Framework preset **Other**. Leave the build command empty.
+3. Deploy, then put your Render URL in the page's **Relay URL** field.
 
 ### GitHub Pages
 
-GitHub's "deploy from a branch" option only serves `/` or `/docs`, so [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes the `web` folder.
-
-1. In the repo, open **Settings → Pages → Build and deployment**, and set **Source** to **GitHub Actions**.
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) publishes the `web` folder:
+1. Open **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
 2. Push to `main` (or run the **Deploy web to GitHub Pages** workflow).
-3. Open the Pages URL. Relative asset paths work because `web/` is the site root.
 
 ## Limits
 
-These are in-memory guards so a free 512 MB instance stays up:
+In-memory guards so a free 512 MB instance stays up:
 
-- 10 MB request and response bodies
+- 10 MB request and response bodies (2 MB max body size for HTML/CSS/JS rewriting)
 - 300 HTTP requests per minute per IP, 30 new WebSocket registrations per minute per IP
-- 200 tunnels total, 8 per IP, 8 in-flight proxied requests
-- 30 second upstream timeout, then `504 Gateway Timeout`
+- 5 failed passcode attempts per 5 minutes → 15-minute lockout per IP per tunnel
+- 200 tunnels total, 8 per IP, 64 in-flight HTTP requests globally (16 per tunnel), 16 proxied WebSockets per tunnel
+- 30 second buffered upstream timeout (`504 Gateway Timeout`), 10 minute idle timeout for SSE streams
+- 24 hour maximum `--expires` duration
 
-Tunnel ids are the public URL. On a shared relay, treat them as unlisted links, not credentials.
+Without `--token`, tunnel ids are unlisted public URLs. Use `--token` and `--expires` (plus `--read-only` when appropriate) when sharing a showcase with judges or reviewers.
 
 ## Layout
 
 ```
-server/     Express + ws relay, Dockerfile, render.yaml
-cli/        beamport client (dependency: ws)
-web/        static portal
-render.yaml Blueprint for Render
+server/
+  src/index.js   Express + ws relay (HTTP, SSE, WS, auth, expiry, pause, read-only)
+  src/rewrite.js HTML/CSS/JS path rewriter, browser bridge, Demo Mode badge
+  src/pages.js   Friendly status pages & POST passcode gate
+  Dockerfile     Container image for Koyeb / Render
+cli/
+  bin/beamport.js  Main CLI (streaming, WS forwarding, hotkeys, reconnects)
+  lib/qr.js        Zero-dependency ISO/IEC 18004 terminal QR generator
+  lib/inspector.js Built-in local request inspector (localhost:4040)
+  lib/ports.js     Auto-detect running local dev servers
+  lib/clipboard.js Cross-platform clipboard copy & browser opener
+  lib/duration.js  Duration parser & formatter (--expires)
+web/               Static landing page & command builder
+render.yaml        Blueprint for Render
 ```

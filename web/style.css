@@ -394,3 +394,71 @@ pre.command.dim { color: var(--muted); }
   .btn:hover { background: #3a3d42; border-color: #3a3d42; }
   .btn-ghost:hover { background: #1d2024; }
 }
+
+/* Extended builder options & feature grid */
+
+.fields-4 { grid-template-columns: repeat(4, 1fr); }
+.fields-extra { margin-top: 1.125rem; }
+
+select {
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+select:focus {
+  outline: 2px solid rgba(180, 113, 15, 0.35);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-bottom: 0.25rem;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.875rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.check input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.check-inline {
+  margin-top: 0.875rem;
+  color: var(--muted);
+  font-size: 0.84375rem;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.feature { padding: 1.125rem 1.25rem; }
+.feature h3 { margin: 0 0 0.4rem; font-size: 0.9375rem; }
+.feature p { margin: 0; color: var(--muted); font-size: 0.875rem; }
+
+@media (max-width: 860px) {
+  .fields-4, .features { grid-template-columns: 1fr; }
+}

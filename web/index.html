@@ -28,13 +28,13 @@
         <p class="lede">
           BeamPort publishes a port on your machine at
           <code class="mono accent">/t/&lt;tunnel-id&gt;/</code> on an ordinary HTTPS host.
-          No deploy, no source code upload, no custom domain. The person you share it with
-          opens a normal link and interacts with your live work.
+          No deploy, no source code upload, no custom domain. Judges and reviewers
+          open a normal link — or scan the terminal QR code — and interact with your live work.
         </p>
         <ul class="hero-points">
           <li>Runs on free hosting tiers — Render, Koyeb, Vercel, GitHub Pages.</li>
           <li>Your app stays on 127.0.0.1; only requested bytes travel the tunnel.</li>
-          <li>Links, styles, images, and fonts are rewritten so the page renders whole.</li>
+          <li>HTML, CSS, JS, SSE streams, and WebSockets work through the prefix.</li>
         </ul>
       </div>
       <aside class="card hero-card" aria-label="Example tunnel session">
@@ -57,20 +57,59 @@ POST /api/submit         200   22ms</pre>
 
       <p id="url-preview" class="mono preview">http://localhost:4000/t/&lt;id&gt;/</p>
 
-      <div class="fields">
+      <div class="fields fields-4">
         <label class="field">
-          <span>Local port</span>
-          <input id="port" inputmode="numeric" value="3000" autocomplete="off">
+          <span>Local port <em>blank = auto</em></span>
+          <input id="port" inputmode="numeric" value="3000" placeholder="auto-detect" autocomplete="off">
         </label>
         <label class="field">
           <span>Tunnel name <em>optional</em></span>
           <input id="name" placeholder="e.g. beam1" autocomplete="off">
         </label>
         <label class="field">
+          <span>Passcode <em>optional</em></span>
+          <input id="token" placeholder="protect for judges" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field">
           <span>Relay URL</span>
           <input id="relay" value="http://localhost:4000" autocomplete="off" spellcheck="false">
         </label>
       </div>
+
+      <div class="fields fields-extra">
+        <label class="field">
+          <span>Auto-expire link</span>
+          <select id="expires">
+            <option value="">No expiry</option>
+            <option value="15m">15 minutes</option>
+            <option value="30m">30 minutes</option>
+            <option value="1h">1 hour</option>
+            <option value="2h">2 hours</option>
+            <option value="6h">6 hours</option>
+            <option value="24h">24 hours</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Demo badge <em>optional</em></span>
+          <input id="badge" placeholder="e.g. SmartQueue · Team 4" autocomplete="off">
+        </label>
+        <div class="checks">
+          <label class="check">
+            <input id="readonly" type="checkbox">
+            <span>Read-only preview</span>
+          </label>
+          <label class="check">
+            <input id="follow" type="checkbox">
+            <span>Follow presenter</span>
+          </label>
+        </div>
+      </div>
+
+      <label class="check check-inline">
+        <input id="mobile-frame" type="checkbox">
+        <span>Preview link in mobile device frame (<code class="mono">?frame=mobile</code>)</span>
+      </label>
+
       <p id="form-hint" class="hint" aria-live="polite"></p>
 
       <div class="commands">
@@ -105,15 +144,42 @@ POST /api/submit         200   22ms</pre>
         <article class="step">
           <p class="step-num">02</p>
           <h3>The CLI holds the socket</h3>
-          <p>It registers a tunnel id, answers a heartbeat every 25 seconds, and carries response bodies as base64 so binaries stay intact.</p>
+          <p>It registers a tunnel id, answers a heartbeat every 25 seconds, and forwards HTTP, SSE streams, and WebSockets.</p>
         </article>
         <article class="step">
           <p class="step-num">03</p>
           <h3>The relay publishes a path</h3>
-          <p>Visitors open <code class="mono">/t/&lt;id&gt;/</code>. Root-relative URLs are rewritten onto that prefix, so CSS, JS, and images load.</p>
+          <p>Visitors open <code class="mono">/t/&lt;id&gt;/</code>. HTML, CSS, and JS root-relative URLs are rewritten onto that prefix.</p>
         </article>
       </div>
       <p class="flow mono">browser&nbsp;&nbsp;&rarr;&nbsp;&nbsp;relay /t/&lt;id&gt;&nbsp;&nbsp;&rarr;&nbsp;&nbsp;WebSocket&nbsp;&nbsp;&rarr;&nbsp;&nbsp;CLI&nbsp;&nbsp;&rarr;&nbsp;&nbsp;127.0.0.1:&lt;port&gt;</p>
+
+      <div class="features">
+        <article class="card feature">
+          <h3>Passcode &amp; brute-force lock</h3>
+          <p>Protect judge links with <code class="mono">--token</code>; 5 bad guesses lock out the IP automatically.</p>
+        </article>
+        <article class="card feature">
+          <h3>Auto-expire &amp; read-only</h3>
+          <p>Set <code class="mono">--expires 2h</code> to auto-close after judging and <code class="mono">--read-only</code> to block writes.</p>
+        </article>
+        <article class="card feature">
+          <h3>QR code &amp; local inspector</h3>
+          <p>Scan on mobile right from the terminal and inspect/replay traffic at <code class="mono">localhost:4040</code>.</p>
+        </article>
+        <article class="card feature">
+          <h3>Follow Presenter mode</h3>
+          <p>Turn on <code class="mono">--follow</code> (or press <code class="mono">f</code>) so judges smoothly mirror your route and scroll.</p>
+        </article>
+        <article class="card feature">
+          <h3>Offline snapshot fallback</h3>
+          <p>If your laptop sleeps mid-demo, viewers see the last cached snapshot while it auto-reconnects.</p>
+        </article>
+        <article class="card feature">
+          <h3>Device-frame preview</h3>
+          <p>Append <code class="mono">?frame=mobile</code> or <code class="mono">?frame=tablet</code> for a clean bezel with portrait/landscape rotate.</p>
+        </article>
+      </div>
     </section>
 
     <section class="section" id="download" aria-labelledby="start-title">
@@ -130,13 +196,13 @@ npm start</pre>
         </li>
         <li>
           <p class="quick-title">Start your app</p>
-          <p class="quick-note">Anything listening on a local port. The examples use 3000.</p>
+          <p class="quick-note">Anything listening on a local port. The CLI auto-detects common ports.</p>
         </li>
         <li>
           <p class="quick-title">Open the tunnel</p>
           <pre class="mono command dim">cd cli
 npm install
-node bin/beamport.js --port 3000</pre>
+node bin/beamport.js</pre>
         </li>
       </ol>
       <div class="zip-row">
@@ -156,7 +222,7 @@ node bin/beamport.js --port 3000</pre>
 
   <footer class="footer">
     <div class="shell footer-inner">
-      <p>BeamPort forwards only to 127.0.0.1. A tunnel URL is public on a shared relay, so keep private admin tools off it.</p>
+      <p>BeamPort forwards only to 127.0.0.1. Use <span class="mono">--token</span> and <span class="mono">--expires</span> when sharing private showcases on a shared relay.</p>
     </div>
   </footer>
   <script src="app.js"></script>
