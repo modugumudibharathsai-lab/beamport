@@ -91,9 +91,18 @@ node bin/beamport.js --port 3000 --subdomain beam1 --token judge2026 --expires 2
 | `i` | Print local inspector URL |
 | `Ctrl+C` | Close tunnel and exit |
 
+### Share URL query parameters
+
+| Parameter | Purpose |
+| --- | --- |
+| `?token=<passcode>` | Unlocks a passcode-protected tunnel, sets an `HttpOnly` session cookie, and redirects to the clean URL. |
+| `?frame=mobile` | Wraps the live preview in a rotatable `390×844` mobile bezel. |
+| `?frame=tablet` | Wraps the live preview in a rotatable `820×1120` tablet bezel. |
+| `?presenter=<key>` | Private presenter link (printed in the CLI & inspector) that enables Follow Presenter controls. |
+
 ### Publishing the CLI to npm
 
-`cli/package.json` is ready for public npm publishing (`"files": ["bin", "lib", "README.md"]`).
+See [`cli/README.md`](cli/README.md). `cli/package.json` is ready for public npm publishing (`"files": ["bin", "lib", "README.md"]`).
 
 ```bash
 cd cli
