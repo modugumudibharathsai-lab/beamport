@@ -2,25 +2,38 @@
 
 Path-based localhost tunnels built for showcasing local projects to judges and reviewers without deploying online. Visitors open `https://<relay-host>/t/<tunnel-id>/`. There is no wildcard DNS and no paid custom domain: the relay is a normal Node web service, and the landing page is static.
 
-## Quickstart — 2 steps
+## Quickstart — 1 command
+
+Start your app first (whatever you normally run — `npm run dev`, `python manage.py runserver`, anything). Then open a terminal and run one command.
 
 **Mac / Linux**
 ```bash
-git clone https://github.com/modugumudibharathsai-lab/beamport.git
-cd beamport
-bash start.sh --port 3000
+curl -fsSL https://raw.githubusercontent.com/modugumudibharathsai-lab/beamport/main/install.sh | bash -s -- --port 3000
 ```
 
 **Windows (PowerShell)**
 ```powershell
-git clone https://github.com/modugumudibharathsai-lab/beamport.git
-cd beamport
-.\start.ps1 --port 3000
+iwr https://raw.githubusercontent.com/modugumudibharathsai-lab/beamport/main/install.ps1 | iex
 ```
 
-The script installs dependencies, connects to the public relay automatically, and prints your shareable link. Replace `3000` with whatever port your app is running on. Add `--subdomain myapp` for a fixed link every time.
+That's it. The command:
+- Installs Node dependencies automatically on first run
+- Clones the repo into `~/.beamport` (or updates it if already there)
+- Connects to the public relay and prints your shareable link + QR code
 
-> **No port?** Omit `--port` and the CLI auto-detects your running dev server.
+Replace `3000` with whatever port your app runs on. Add `--subdomain myapp` for a fixed link every time:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/modugumudibharathsai-lab/beamport/main/install.sh | bash -s -- --port 3000 --subdomain myapp
+```
+
+> **No port?** Omit `--port` — the CLI auto-detects your running dev server.
+
+### Already installed? One command to share
+
+```bash
+bash ~/.beamport/start.sh --port 3000
+```
 
 ```
 browser  --HTTP / WS / SSE-->  relay /t/<id>/...  --WebSocket-->  CLI  --HTTP / WS-->  127.0.0.1:<port>
