@@ -2,6 +2,26 @@
 
 Path-based localhost tunnels built for showcasing local projects to judges and reviewers without deploying online. Visitors open `https://<relay-host>/t/<tunnel-id>/`. There is no wildcard DNS and no paid custom domain: the relay is a normal Node web service, and the landing page is static.
 
+## Quickstart — 2 steps
+
+**Mac / Linux**
+```bash
+git clone https://github.com/modugumudibharathsai-lab/beamport.git
+cd beamport
+bash start.sh --port 3000
+```
+
+**Windows (PowerShell)**
+```powershell
+git clone https://github.com/modugumudibharathsai-lab/beamport.git
+cd beamport
+.\start.ps1 --port 3000
+```
+
+The script installs dependencies, connects to the public relay automatically, and prints your shareable link. Replace `3000` with whatever port your app is running on. Add `--subdomain myapp` for a fixed link every time.
+
+> **No port?** Omit `--port` and the CLI auto-detects your running dev server.
+
 ```
 browser  --HTTP / WS / SSE-->  relay /t/<id>/...  --WebSocket-->  CLI  --HTTP / WS-->  127.0.0.1:<port>
 ```
